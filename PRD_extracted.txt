@@ -1,0 +1,674 @@
+
+PRODUCT REQUIREMENTS DOCUMENT
+CSV Data Analyst Agent
+An AI-powered agent for autonomous, conversational CSV data analysis
+
+Document Version
+v1.0  (Initial Draft)
+Status
+Draft — For Review
+Date
+April 2026
+Product Name
+CSV Data Analyst Agent
+Document Owner
+AI Product Team
+Primary Audience
+Engineering, QA, Design, Stakeholders
+
+
+1.  Executive Summary
+
+The CSV Data Analyst Agent is a conversational AI product that allows any user to upload a CSV file and ask questions about it in plain English. The agent autonomously writes and executes Python/pandas analysis code, interprets results, generates charts, and delivers business-ready insights — with no coding required from the user.
+
+Built on a ReAct (Reason + Act) agentic loop powered by Claude (Anthropic), the system understands data schemas on its own, recovers from code errors without human intervention, and maintains conversation context across multiple follow-up questions. It targets data analysts, business managers, and non-technical professionals who need fast answers from tabular data.
+
+This PRD defines all functional requirements, technical requirements, system architecture, data flows, acceptance criteria, risks, and milestones needed to plan, build, and ship the product.
+
+2.  Problem Statement
+
+2.1  The Gap
+Business users regularly receive CSV files — sales exports, survey data, financial reports, operational logs — and need insights quickly. Existing options each fail differently:
+
+Excel / Google Sheets
+Requires formula knowledge; slow for large datasets; cannot explain its own reasoning; no natural language interface
+Hiring a data analyst
+Expensive; slow turnaround; unavailable on demand; not scalable for ad-hoc questions
+Python / pandas
+Requires programming skills most business users do not have; steep learning curve
+BI Tools (Tableau, Power BI)
+Require setup, training, and predefined dashboards; poor at handling ad-hoc questions on arbitrary new files
+
+2.2  Impact
+The result is a costly bottleneck: data sits underutilized, decisions are delayed, and analysts spend time on low-value repetitive queries instead of deep analysis. The CSV Data Analyst Agent closes this gap by making any CSV queryable by anyone, instantly, with zero setup.
+
+3.  Goals & Success Metrics
+
+3.1  Product Goals
+Enable any user — regardless of technical skill — to extract insights from a CSV file in under 2 minutes
+Reduce time from raw data to actionable insight by 80% compared to manual Excel analysis
+Achieve zero-configuration experience: agent understands any CSV structure automatically
+Support multi-turn conversations so users can explore data iteratively without re-uploading
+Demonstrate production-quality agentic AI engineering for portfolio and client purposes
+
+3.2  Success Metrics
+
+Metric
+Target
+Measurement Method
+Time to first insight
+< 60 seconds from file upload
+Streamlit session timing logs
+Query success rate
+> 90% of questions answered correctly
+Manual evaluation on 50-query test set
+Chart generation success
+> 85% of visualization requests fulfilled
+Automated test suite
+Error self-recovery rate
+> 80% of code errors recovered automatically
+Agent iteration log analysis
+Agent response time (P95)
+< 30 seconds per query
+Application performance monitoring
+Multi-turn coherence
+Context maintained across 5+ turns in sequence
+Manual QA testing
+
+4.  User Personas
+
+4.1  Primary — Business Analyst
+Profile
+Riya, 29 — Business Analyst at an e-commerce company
+Goal
+Understand sales trends from monthly CSV exports without waiting for the data team
+Pain point
+No Python skills; Excel is slow for 100k-row files; data team has a 3–5 day backlog
+Typical questions
+“Which product category grew most last month?” / “Show me returns by region as a chart”
+Success
+Gets accurate answer with chart in under 2 minutes, independently
+
+4.2  Secondary — Data Analyst (Power User)
+Profile
+Karim, 34 — Data Analyst with strong Python skills
+Goal
+Prototype analysis quickly without writing boilerplate pandas code for every ad-hoc request
+Pain point
+Repetitive code for standard questions; wants to iterate conversationally before writing notebooks
+Typical questions
+“What’s the correlation between price and return rate?” / “Show me outliers in the revenue column”
+Success
+Gets correct, reviewable pandas code; agent handles the repetitive parts
+
+4.3  Tertiary — Non-Technical Manager
+Profile
+Fatima, 45 — Operations Manager in manufacturing
+Goal
+Understand operational KPIs from exported reports without technical assistance
+Pain point
+Cannot interpret raw tables or charts without a written explanation
+Typical questions
+“How did we perform last quarter?” / “Are there any problems I should know about?”
+Success
+Receives a plain-English paragraph explaining what the data means for the business
+
+5.  Functional Requirements
+
+5.1  File Upload & Ingestion
+
+ID
+Priority
+Requirement
+Acceptance Criteria
+FR-01
+Must Have
+User can upload a CSV file via drag-and-drop or file picker
+File appears in preview within 3 seconds of selection
+FR-02
+Must Have
+System accepts CSV files up to 50 MB
+Files up to 50 MB load without error; above 50 MB shows a clear message
+FR-03
+Must Have
+System auto-detects comma, semicolon, and tab delimiters
+Auto-detection correct on 95%+ of standard CSV exports
+FR-04
+Must Have
+System infers column data types automatically (numeric, string, date, boolean)
+dtypes displayed correctly in data preview panel
+FR-05
+Should Have
+System displays data preview: first 20 rows, shape, column names, missing value count
+Preview renders within 2 seconds after upload
+FR-06
+Should Have
+System supports UTF-8 and Latin-1 encoded files
+Foreign-language CSVs render without garbled characters
+FR-07
+Nice to Have
+User can upload a second CSV and ask the agent to join them
+Agent identifies join key and merges datasets correctly
+
+5.2  Conversational Query Interface
+
+ID
+Priority
+Requirement
+Acceptance Criteria
+FR-08
+Must Have
+User types natural language questions in a chat input field after upload
+Chat input is active and responsive after file upload
+FR-09
+Must Have
+Agent understands DataFrame schema without user explaining column names
+Agent references correct column names in 90%+ of first responses
+FR-10
+Must Have
+Agent maintains conversation context across the session (multi-turn)
+Agent correctly answers follow-up questions referencing prior context
+FR-11
+Must Have
+Agent returns plain-English explanation alongside any computed result
+Response always includes both the computed value and an interpretation
+FR-12
+Must Have
+Agent asks a clarifying question when the user’s query is ambiguous
+Ambiguous queries trigger a clarifying question before code is run
+FR-13
+Should Have
+Sidebar displays 5+ example questions after file upload
+Example questions appear and are clickable
+FR-14
+Should Have
+Clicking a sidebar example auto-submits it to the agent
+Click triggers the question as if typed by the user
+FR-15
+Nice to Have
+Agent proactively suggests 3 follow-up questions after each response
+Suggestions appear below each agent response
+
+5.3  Data Analysis Execution
+
+ID
+Priority
+Requirement
+Acceptance Criteria
+FR-16
+Must Have
+Agent writes syntactically correct pandas code to answer each question
+Code executes without syntax errors on 90%+ of queries
+FR-17
+Must Have
+Agent executes code in an isolated Python namespace containing the DataFrame
+Execution does not affect other sessions or system state
+FR-18
+Must Have
+Agent captures stdout output from executed code and incorporates it in its response
+All print() outputs are read and included in the agent’s answer
+FR-19
+Must Have
+Agent retries with corrected code if execution raises an exception (up to 3 retries)
+On code error, agent automatically retries with fix; user never sees raw traceback
+FR-20
+Must Have
+Agent computes descriptive statistics: mean, median, std, min, max, percentiles
+Results match pandas .describe() output
+FR-21
+Must Have
+Agent performs group-by aggregations (sum, count, average by category)
+GroupBy results are numerically accurate
+FR-22
+Must Have
+Agent detects and reports missing values per column
+Missing value counts match df.isnull().sum()
+FR-23
+Should Have
+Agent performs time-series analysis when a date column is present
+Agent parses dates and produces correct trend output
+FR-24
+Should Have
+Agent identifies outliers using IQR or z-score method
+Outlier detection consistent with standard statistical thresholds
+FR-25
+Should Have
+Agent computes correlation between numeric columns
+Correlation values match pandas .corr() output
+FR-26
+Nice to Have
+Agent can filter and return DataFrame subsets as formatted tables
+Subset matches expected pandas filter output
+
+5.4  Data Visualization
+
+ID
+Priority
+Requirement
+Acceptance Criteria
+FR-27
+Must Have
+Agent generates matplotlib charts when user requests a visualization
+Chart image renders in UI within 5 seconds of request
+FR-28
+Must Have
+Agent selects appropriate chart type based on data and question (bar, line, pie, scatter, histogram)
+Chart type matches the question on 85%+ of requests
+FR-29
+Must Have
+Generated charts are saved to outputs/ and displayed inline in chat
+Chart appears below the text response in the same turn
+FR-30
+Should Have
+All charts include proper titles, axis labels, and legends
+Charts have readable labels and a descriptive title
+FR-31
+Should Have
+All charts from the session are accessible in a sidebar gallery
+Charts listed with thumbnails in sidebar
+FR-32
+Nice to Have
+User can download any chart as a PNG file
+Download button appears below each chart
+
+5.5  Session Management
+
+ID
+Priority
+Requirement
+Acceptance Criteria
+FR-33
+Must Have
+User can clear the conversation and file via a Clear button
+After clear: chat history removed, file cleared, outputs/ emptied
+FR-34
+Must Have
+Uploading a new file resets the conversation automatically
+New upload clears previous session state and charts
+FR-35
+Should Have
+Session state persists within a single browser tab
+Refreshing the page resets state; back navigation maintains state
+FR-36
+Nice to Have
+User can export the conversation as a downloadable text or PDF report
+Export produces a complete, readable conversation summary
+
+6.  Technical Requirements
+
+6.1  System Architecture
+The system is a three-layer architecture: UI layer (Streamlit), agent layer (LangChain + Claude), and tool layer (Python functions). Each layer has a single responsibility and communicates only with adjacent layers.
+
+UI Layer (app.py)
+Handles file upload, chat rendering, chart display, session state. No business logic. Communicates with agent layer only.
+Agent Layer (agent.py)
+LangChain AgentExecutor with Claude claude-sonnet-4-5. Receives user query, reasons, calls tools, iterates, returns final answer. Stateless per invocation.
+Tool Layer (tools.py)
+Four Python functions registered as LangChain tools. All share a single namespace dict containing the DataFrame. Execute in Python runtime.
+LLM Provider (External)
+Anthropic API. Claude claude-sonnet-4-5 model. Called via langchain-anthropic. Requires ANTHROPIC_API_KEY environment variable.
+
+6.2  Technology Stack
+
+Component
+Technology
+Version / Notes
+LLM Provider
+google geminie
+
+Agent Framework
+LangChain
+>=0.3.0
+LLM Integration
+langchain-anthropic
+>=0.3.0
+UI Framework
+Streamlit
+>=1.40.0
+Data Processing
+pandas
+>=2.0.0
+Numerical Computing
+NumPy
+>=1.26.0
+Visualisation
+Matplotlib + Seaborn
+>=3.8.0
+Runtime
+Python
+>=3.11
+Secrets Management
+python-dotenv
+.env file with ANTHROPIC_API_KEY
+Deployment
+Streamlit Cloud / Render
+Free tier sufficient for portfolio
+
+6.3  Agent Design — ReAct Loop
+Every user query is processed through the following Reason + Act iteration:
+
+Step
+Phase
+Detail
+1
+Reason
+Agent receives user question + system prompt. Decides what information it needs.
+2
+Act — Schema
+Calls get_dataframe_info() to learn column names, dtypes, shape, missing values, sample rows.
+3
+Observe
+Reads tool output. Updates internal reasoning with schema knowledge.
+4
+Act — Code
+Writes pandas/matplotlib code. Calls run_python_code(code).
+5
+Observe
+Reads stdout output from code execution. If exception: corrects code and retries (max 3 times).
+6
+Act — Chart
+If visualization requested, calls save_chart(filename) after matplotlib figure is created.
+7
+Answer
+Synthesises all observations into plain-English response with business insight. Returns to UI layer.
+
+Agent configuration: max_iterations=10, handle_parsing_errors=True, verbose=True, max_tokens=4096.
+
+6.4  Tool Specifications
+
+TR-01  get_dataframe_info()
+Input
+None
+Output
+String containing: shape, column names, dtypes, missing values per column, first 5 rows, describe() statistics
+When called
+Agent calls this first on every new file before writing any analysis code
+Error handling
+Returns descriptive error string if DataFrame is empty or unreadable
+
+TR-02  run_python_code(code: str)
+Input
+Python code string. Markdown fences (```python) stripped automatically before execution.
+Output
+Captured stdout as string, or formatted error message with exception type and line
+Shared namespace
+{df, pd, np, plt, filename} — pre-loaded and shared across all tool calls in the session
+Execution timeout
+30 seconds maximum per call. Raises TimeoutError if exceeded.
+Stdout cap
+Truncated to 4000 characters to stay within LLM context window limits
+Error handling
+All exceptions caught; formatted error string returned so agent can retry with a fix
+Security
+exec() scoped to shared namespace only; os, subprocess, sys imports are blocked
+
+TR-03  save_chart(chart_filename: str)
+Input
+Filename string, e.g. 'sales_trend.png'. .png extension added if missing.
+Output
+Relative file path of saved chart, or error string
+Side effect
+Saves current matplotlib figure to outputs/{filename} at 150 DPI with bbox_inches=tight
+Cleanup
+Calls plt.close() after saving to release memory and reset figure state
+
+TR-04  list_column_values(column_name: str)
+Input
+Exact column name string
+Output
+Value counts for columns with <=30 unique values; top-10 + sample for high-cardinality columns
+Error handling
+Returns fuzzy-match suggestions if column name not found (case-insensitive substring match)
+
+6.5  End-to-End Data Flow
+
+#
+Step
+Detail
+1
+File upload
+User selects CSV. Streamlit st.file_uploader() reads file into memory. pd.read_csv() parses into DataFrame stored in st.session_state.
+2
+Preview render
+Streamlit renders df.head(20), shape, column count, missing value count in collapsible expander.
+3
+User query
+User types question into st.chat_input(). Message appended to st.session_state.messages and rendered in chat.
+4
+Agent invoked
+create_csv_agent(df, filename) instantiates LLM + tools + prompt. executor.invoke({input, filename, chat_history}) called.
+5
+Tool loop
+Agent calls get_dataframe_info() then run_python_code(). Each tool returns string captured in agent scratchpad.
+6
+Code execution
+run_python_code() redirects stdout to StringIO, calls exec(code, namespace), restores stdout, returns captured output.
+7
+Response
+Agent synthesises all observations into final answer string. result['output'] returned to app.py.
+8
+Chart detection
+app.py compares outputs/*.png set before vs after agent call. Any new .png shown via st.image() below text response.
+9
+State update
+Message + optional chart path appended to st.session_state.messages. UI re-renders with new content.
+
+6.6  Security Requirements
+API key stored as environment variable only — never hardcoded, logged, or exposed in UI
+Uploaded CSV files stored in memory (st.session_state) only — never written to server disk
+exec() namespace restricted to {df, pd, np, plt, filename} — no OS-level access
+Block dangerous imports inside code execution: os, sys, subprocess, socket, shutil
+Output directory (outputs/) accessible to agent only — not served as a static file endpoint
+No user authentication in v1.0 — treat all data as non-sensitive (add auth in v2.0 if needed)
+
+6.7  Non-Functional Requirements
+
+Category
+Requirement
+Target
+Performance
+Agent response time (P95)
+< 30 seconds per query
+Performance
+File load and preview time
+< 3 seconds for files up to 10 MB
+Reliability
+Code error self-recovery rate
+> 80% of errors corrected automatically
+Reliability
+Application uptime (deployed)
+> 99% (Streamlit Cloud SLA)
+Security
+API key exposure
+Never visible in logs, UI, or source code
+Security
+Code execution scope
+Restricted to shared namespace only
+Scalability
+Concurrent sessions
+Each Streamlit session fully independent
+Usability
+Setup required for end user
+Zero — no install, no login (hosted)
+Maintainability
+Max lines per file
+200 lines — enforced by code review
+Cost
+LLM API cost per query
+< $0.05 at average query length
+
+7.  Acceptance Criteria
+
+The product is considered ready for deployment when ALL of the following are verified and signed off by QA:
+
+#
+Acceptance Criterion
+Test Method
+Status
+AC-01
+Upload a 10k-row CSV — preview renders in under 3 seconds
+Manual
+[ ] Pass
+AC-02
+Upload a CSV with UTF-8 special characters — renders without garbled text
+Manual
+[ ] Pass
+AC-03
+Ask “what are the key statistics?” — agent returns correct describe() output
+Manual
+[ ] Pass
+AC-04
+Ask “which category has the highest average?” — agent runs groupby correctly
+Manual
+[ ] Pass
+AC-05
+Ask “show a bar chart of the top 10 values in [column]” — chart renders inline
+Manual
+[ ] Pass
+AC-06
+Trigger intentional code error via prompt — agent retries and recovers without user action
+Manual
+[ ] Pass
+AC-07
+Ask 5 sequential follow-up questions — agent maintains context throughout
+Manual
+[ ] Pass
+AC-08
+Ask an ambiguous question — agent asks for clarification before executing code
+Manual
+[ ] Pass
+AC-09
+Click Clear button — chat resets, file removed, charts cleared
+Manual
+[ ] Pass
+AC-10
+Upload a second file — previous session state is fully reset
+Manual
+[ ] Pass
+AC-11
+P95 response time is under 30 seconds across 10 consecutive queries
+Timing log
+[ ] Pass
+AC-12
+API key is not visible in any log output, UI element, or rendered HTML
+Security audit
+[ ] Pass
+
+8.  Out of Scope (v1.0)
+
+The following are explicitly excluded from v1.0. They are candidates for future iterations:
+
+User authentication or login system
+Persistent storage of conversations across browser sessions or devices
+Support for Excel (.xlsx), JSON, Parquet, or database file formats
+Real-time collaborative sessions (multiple users on the same dataset)
+Integration with external databases (PostgreSQL, BigQuery, Snowflake)
+Automated report scheduling or email delivery
+Mobile-optimised UI or native mobile application
+Role-based access control or data governance features
+LLM fine-tuning or custom model training on domain-specific data
+Audit logging of all user queries for compliance
+
+9.  Risks & Mitigations
+
+Risk
+Impact
+Likelihood
+Mitigation
+LLM generates incorrect pandas code producing wrong answers
+High
+Medium
+Add output verification step; always log executed code in verbose mode; unit-test 20 standard query types
+Large CSV files cause slow loading or memory errors
+Medium
+Medium
+Enforce 50 MB size limit; use pandas chunksize for preview on large files; show memory warning above 20 MB
+exec() code execution creates a security vulnerability
+High
+Low
+Restrict namespace to {df, pd, np, plt}; block os/subprocess imports; run in isolated Docker container if publicly deployed
+Anthropic API rate limits or outages cause user-facing errors
+Medium
+Low
+Implement exponential backoff with 3 retries; show user-friendly error message with retry button
+Agent exceeds max_iterations without answering
+Medium
+Low
+Cap at 10 iterations; on failure, return partial answer explaining what was attempted
+LangChain library breaking changes between versions
+Low
+Medium
+Pin exact versions in requirements.txt; run full test suite before any dependency upgrade
+High LLM API costs from long conversations or large DataFrames
+Low
+Medium
+Truncate DataFrame info to 5 rows; cap stdout at 4000 chars; show token usage warning in UI
+
+10.  Development Milestones
+
+Phase
+Milestone
+Deliverables
+Duration
+1
+Environment setup
+Python venv, all dependencies installed, API key verified, hello-world agent running end-to-end
+2 days
+2
+Core tools built
+All 4 tools implemented and unit-tested independently with sample DataFrames
+3 days
+3
+Agent integration
+Agent correctly calls tools, maintains ReAct loop, answers 10 test queries accurately
+3 days
+4
+Streamlit UI
+File upload, chat interface, chart display, Clear button, sidebar examples all working
+3 days
+5
+Hardening
+Retry logic, file size limits, output truncation, API error handling, security restrictions
+2 days
+6
+QA & acceptance
+All 12 acceptance criteria verified and signed off
+2 days
+7
+Deployment
+Live URL on Streamlit Cloud, README with demo GIF, GitHub repo published publicly
+1 day
+
+Total estimated duration: 16 working days (~3 weeks at 2–3 hours/day part-time pace)
+
+11.  Appendix — Glossary
+
+Agent
+An AI system that reasons, uses tools, and takes sequential actions to complete tasks autonomously
+ReAct Loop
+Reason + Act pattern: agent alternates between thinking and tool calls until ready to answer
+LangChain
+Open-source Python framework for building LLM-powered applications and agentic systems
+AgentExecutor
+LangChain class that manages the agent’s reasoning loop and tool invocation
+Tool
+A Python function registered with LangChain that the agent can call during its reasoning loop
+Claude
+Anthropic’s LLM family. claude-sonnet-4-5 used here — supports native tool calling via API
+Streamlit
+Python library for building interactive data web apps with minimal frontend code
+exec()
+Python built-in that executes a code string in a given namespace — used by the code runner tool
+Namespace
+Python dictionary used as execution scope for exec(), pre-loaded with {df, pd, np, plt}
+PRD
+Product Requirements Document — defines what to build and why, without prescribing implementation
+Must Have
+MoSCoW priority: required for launch — product is incomplete without this
+Should Have
+MoSCoW priority: high value but not blocking launch — include if time allows
+Nice to Have
+MoSCoW priority: low priority for v1.0 — candidate for v2.0
+
+End of Document
+CSV Data Analyst Agent  —  Product Requirements Document v1.0  —  April 2026
